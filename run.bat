@@ -1,48 +1,29 @@
 @echo off
 setlocal
+pushd "%~dp0" || exit /b 1
 
-echo ========================================
-echo  Auto-update and Launch
-echo ========================================
-echo.
-
-REM Check for Git
-git --version >nul 2>&1
-if %errorlevel% equ 0 (
-    echo [1/2] Git detected. Checking repository...
-    if exist ".git" (
-        echo [1/2] Updating project from GitHub...
-        git pull origin main 2>nul || git pull origin master 2>nul
-        if %errorlevel% equ 0 (
-            echo [1/2] Project successfully updated.
-        ) else (
-            echo [1/2] Failed to update project. Possible causes: no internet connection or local file changes.
-        )
-    ) else (
-        echo [1/2] This folder is not a Git repository. Skipping update.
-    )
-) else (
-    echo [1/2] Git is not installed. Skipping update.
-    echo      Please install Git: https://git-scm.com/
+set "GIT_TERMINAL_PROMPT=0"
+if exist ".git" (
+    echo Checking for updates...
+    git pull --ff-only || echo Update failed. Starting local version.
 )
 
-echo.
+set "PYTHON_EXE=.venv\Scripts\python.exe"
+if exist "%PYTHON_EXE%" goto dependencies
+echo Creating Python environment...
+python -m venv .venv || py -3 -m venv .venv || goto failed
 
-REM Check for Python
-python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo Error: Python not found!
-    echo Please install Python 3.7 or newer: https://www.python.org/downloads/
-    pause
-    exit /b 1
-)
+:dependencies
+"%PYTHON_EXE%" -m pip install --disable-pip-version-check --quiet -r requirements.txt
+if errorlevel 1 goto failed
+echo Starting Signatum...
+"%PYTHON_EXE%" main.py
+if errorlevel 1 goto failed
+popd
+exit /b 0
 
-REM Launch the application
-echo [2/2] Launching...
-python main.py
-if %errorlevel% neq 0 (
-    echo Error launching the application.
-    pause
-)
-
-endlocal
+:failed
+echo Signatum failed to start. See the error above.
+popd
+pause
+exit /b 1
